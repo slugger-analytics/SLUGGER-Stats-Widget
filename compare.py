@@ -153,8 +153,11 @@ def render_compare(teams_df, default_team, kind, report, default_player=None):
             names = table["PLAYER"].tolist()
             at = names.index(default_player) if (
                 i == 0 and team == default_team and default_player in names) else 0
+            # Only Player 1 follows the row picked in the table. Keying Player 2
+            # on that row too would reset his pick every time a row is clicked.
+            follow = default_player if i == 0 else ""
             name = st.selectbox(f"Player {i + 1}", names, index=at,
-                                key=f"cmp_player_{i}_{kind}_{team}_{default_player}")
+                                key=f"cmp_player_{i}_{kind}_{team}_{follow}")
             row = table[table["PLAYER"] == name].iloc[0]
             hand = row.get("BATS") if kind == "hitter" else row.get("THROWS")
             st.caption(f"{team}  |  {'Bats' if kind == 'hitter' else 'Throws'} {hand}")

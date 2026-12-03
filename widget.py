@@ -2,7 +2,7 @@
 
 This file is the page. Data access lives in data.py, stat math in metrics.py
 and league.py, display rules in display.py, figures in charts.py, the PDF in
-and report_pdf.py.
+report_pdf.py.
 """
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -306,10 +306,13 @@ def _render_table(df, available, views, note, view_key, picker_key,
         selection_mode="single-row", key=f"{view_key}_table_{team}")
 
     if shown:
+        # A callable is only run on click. Building the PDF inline would run
+        # reportlab for both tabs on every rerun, even when nobody downloads.
+        pdf_df, pdf_cols = df, list(shown)
         st.download_button(
             label="Download PDF",
-            data=generate_pdf(df=df, title=pdf_title, subtitle=f"Team: {team}",
-                              selected_cols=shown),
+            data=lambda: generate_pdf(df=pdf_df, title=pdf_title, subtitle=f"Team: {team}",
+                                      selected_cols=pdf_cols),
             file_name=pdf_filename(pdf_prefix), mime="application/pdf", key=pdf_key)
     else:
         st.caption("Pick at least one column to export a PDF.")
@@ -339,7 +342,9 @@ def render_team_tab(team, pit, report):
     base = report["base"]
 
     st.subheader(f"{team} in the league")
-    st.caption("Rank among the 10 ALPB teams for the 2026 season.")
+    season = str((report.get("meta") or {}).get("taken_at") or "")[:4]
+    st.caption(f"Rank among the {len(rows)} ALPB teams"
+               + (f" for the {season} season." if season else "."))
     tiles = [
         ("Offense wOBA", "hit_wOBA", True, ".3f"), ("Offense K%", "hit_K%", False, ".1f"),
         ("Offense BB%", "hit_BB%", True, ".1f"), ("Pitching ERA", "ERA", False, ".2f"),
@@ -360,11 +365,13 @@ def render_team_tab(team, pit, report):
         lag_note = (", so run prevention lags what the peripherals predict" if gap > 0.4
                     else ", so run prevention beats what the peripherals predict" if gap < -0.4
                     else "")
+        # def_hits_vs_avg is (team BABIP - league BABIP) x balls in play, so a
+        # positive number means the staff gave up MORE hits than average.
         hits = round(abs(m["def_hits_vs_avg"]))
         st.markdown(
             f"**Defense and park.** Opponents hit .{int(round(m['def_BABIP'] * 1000)):03d} on balls in play "
             f"against this staff (league .{int(round(base['pit_BABIP'] * 1000)):03d}), "
-            f"about {hits} {'fewer' if m['def_hits_vs_avg'] > 0 else 'more'} "
+            f"about {hits} {'more' if m['def_hits_vs_avg'] > 0 else 'fewer'} "
             f"{'hit' if hits == 1 else 'hits'} than an average team would allow (z = {m['def_z']:+.1f}). "
             f"Team ERA is {m['ERA']:.2f} against a FIP of {m['FIP']:.2f}{lag_note}. "
             f"Home games run {abs(m['park_wOBA'] - 100):.0f}% "

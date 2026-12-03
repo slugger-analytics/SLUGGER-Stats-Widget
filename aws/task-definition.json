@@ -20,6 +20,14 @@
         {
           "name": "LEAGUE_GUID",
           "value": "df9fb9cc-0fdb-4b79-8a3c-ad5d7b415a56"
+        },
+        {
+          "name": "TRACKMAN_START_DATE",
+          "value": "2026-01-01"
+        },
+        {
+          "name": "TRACKMAN_END_DATE",
+          "value": "2026-12-31"
         }
       ],
       "mountPoints": [],

@@ -35,7 +35,7 @@ SEASON_GUID=your-current-season-guid
 ALPB_API_KEY=your-slugger-trackman-key
 ```
 
-`ALPB_API_KEY` is the SLUGGER Trackman API key, the same one the pitching widget uses. Without it everything from iScore still works and the Trackman columns show "-" with a note. `TRACKMAN_START_DATE` and `TRACKMAN_END_DATE` (YYYY-MM-DD) set which dates count as the season and default to January 1 through December 31 of the current year. Set them before a new season starts, or the Trackman columns go blank on January 1.
+`ALPB_API_KEY` is the SLUGGER Trackman API key, the same one the pitching widget uses. Without it everything from iScore still works and the Trackman columns show "-" with a note. `TRACKMAN_START_DATE` and `TRACKMAN_END_DATE` (YYYY-MM-DD) set which dates count as the season and default to January 1 through December 31 of the current year. Production pins them to the 2026 season in `aws/task-definition.json`, so the deployed widget keeps its Trackman columns after January 1. Change both dates there, along with `SEASON_GUID`, when a new season starts.
 
 Then start the app.
 

@@ -406,3 +406,37 @@ def test_trackman_columns_blank_without_key(monkeypatch):
     assert not at.exception, at.exception
     assert any("ALPB_API_KEY" in i.value for i in at.info)
     assert _table(at, "hitter")["Chase%"].isna().all()
+
+
+# ---- structural fixes ---------------------------------------------------------
+def test_player_two_survives_a_new_row_pick(monkeypatch):
+    at = _open_compare(_run(monkeypatch))
+    at.selectbox(key="cmp_team_hitter_1").set_value("Lancaster Stormers")
+    at = at.run()
+    at.selectbox(key="cmp_player_1_hitter_Lancaster Stormers_").set_value("Batter, Al")
+    at = at.run()
+    at = _pick_row(at, "hitter", 1)   # Player 1 moves to Batter, Al too
+    at = _pick_row(at, "hitter", 0)   # and back to Batter, Bob
+    assert not at.exception, at.exception
+    assert _h2h(at)["names"] == ["Batter, Bob", "Batter, Al"]
+
+
+def _defense_line(at):
+    return next(m.value for m in at.markdown if "Defense and park" in m.value)
+
+
+def test_team_defense_sentence_points_the_right_way(monkeypatch):
+    # In the 2026 report Lancaster allowed a .309 BABIP against a .323 league,
+    # so about 45 FEWER hits than average. York allowed .327, so MORE.
+    at = _run(monkeypatch)
+    assert "45 fewer hits" in _defense_line(at)
+    at.selectbox[0].set_value("York Revolution")
+    at = at.run()
+    assert not at.exception, at.exception
+    assert "12 more hits" in _defense_line(at)
+
+
+def test_team_caption_counts_teams_from_the_report(monkeypatch):
+    at = _run(monkeypatch)
+    assert any("Rank among the 10 ALPB teams for the 2026 season." in c.value
+               for c in at.caption)

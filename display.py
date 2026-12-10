@@ -37,6 +37,13 @@ TIER_COLOR = {"top": "green", "bottom": "red"}  # Streamlit's theme-aware names
 TIER_CELL = {"top": "background-color: #e3f2ee; color: #0f5b50",
              "bottom": "background-color: #f9e4e4; color: #8f1d21"}
 TIER_TEXT = {"top": "Top 25%", "bottom": "Bottom 25%"}
+_CHIP = ("display:inline-block; padding:.1rem .55rem; margin-right:.4rem; border-radius:4px; "
+         "font-size:.8rem; {}")
+TIER_LEGEND = (
+    f'<span style="{_CHIP.format(TIER_CELL["top"])}">Top 25%</span>'
+    f'<span style="{_CHIP.format("background-color: #f3f4f6; color: #1b1f2a")}">Middle 50%</span>'
+    f'<span style="{_CHIP.format(TIER_CELL["bottom"])}">Bottom 25%</span>'
+)
 
 
 def percentile_tier(pct):
@@ -138,6 +145,7 @@ PITCHER_VIEWS = {
 
 # Short header labels for internal column names.
 LABELS = {
+    "PLAYER": "Player", "BATS": "Bats", "THROWS": "Throws", "ROLE": "Role",
     "vsL_PA": "PA vs L", "vsL_OPS": "OPS vs L", "vsR_PA": "PA vs R",
     "vsR_OPS": "OPS vs R", "RISP_PA": "PA RISP", "RISP_OPS": "OPS RISP",
     "Home_OPS": "OPS Home", "Away_OPS": "OPS Road", "BABIP_A": "BABIP",

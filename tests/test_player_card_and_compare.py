@@ -456,6 +456,6 @@ def test_team_tiles_color_the_top_and_bottom_quarters(monkeypatch):
 def test_percentiles_tab_explains_the_labels(monkeypatch):
     at = _run(monkeypatch)
     assert not at.exception, at.exception
-    assert any("Top 25% means among the best quarter" in c.value for c in at.caption)
+    assert any("90th means better than 90% of the league" in c.value for c in at.caption)
     # The stub roster tops out at 100 PA, under the 150 PA qualifier.
-    assert any("No hitters with at least 150 PA" in c.value for c in at.caption)
+    assert any("No hitters have 150 PA yet" in c.value for c in at.caption)

@@ -37,9 +37,9 @@ def test_ten_teams_color_only_the_top_two_and_bottom_two():
 
 
 def test_tint_leaves_the_middle_plain():
-    assert tint("91st pct league", "top") == ":green[91st pct league]"
+    assert tint("91st percentile", "top") == ":green[91st percentile]"
     assert tint("3rd of 10", "bottom") == ":red[3rd of 10]"
-    assert tint("50th pct league", None) == "50th pct league"
+    assert tint("50th percentile", None) == "50th percentile"
 
 
 def test_percentile_table_keeps_qualified_players_and_names_their_quarters():

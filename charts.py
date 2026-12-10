@@ -58,7 +58,7 @@ def team_bars(rows: pd.DataFrame, col: str, title: str, fmt: str, center: float,
     return fig
 
 
-def era_fip_chart(pit: pd.DataFrame, highlight: str | None = None, title: str = "ERA against FIP"):
+def era_fip_chart(pit: pd.DataFrame, highlight: str | None = None, title: str = "ERA vs. FIP"):
     """Pitchers above the diagonal have an ERA worse than their peripherals say."""
     d = pit.dropna(subset=["ERA", "FIP"])
     fig, ax = plt.subplots(figsize=(5.2, 3.9))

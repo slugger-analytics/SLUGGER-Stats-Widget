@@ -33,10 +33,12 @@ def _style(ax):
 def team_bars(rows: pd.DataFrame, col: str, title: str, fmt: str, center: float,
               highlight: str | None = None, sort_ascending: bool = True,
               xlabel: str | None = None):
-    """One bar per team around a league reference line, the highlighted team in red."""
+    """One bar per team around a league reference line, the highlighted team in ink.
+
+    Not red: red marks the bottom 25% elsewhere in the widget."""
     df = rows.sort_values(col, ascending=sort_ascending)
     fig, ax = plt.subplots(figsize=(5.6, 3.3))
-    colors = [ACCENT if t == highlight else "#9ca3af" for t in df["TEAM"]]
+    colors = [INK if t == highlight else "#9ca3af" for t in df["TEAM"]]
     bars = ax.barh(df["TEAM"], df[col] - center, left=center, color=colors, height=0.62)
     for b, v in zip(bars, df[col]):
         side = 1 if v >= center else -1
@@ -56,7 +58,7 @@ def team_bars(rows: pd.DataFrame, col: str, title: str, fmt: str, center: float,
     return fig
 
 
-def era_fip_chart(pit: pd.DataFrame, highlight: str | None = None, title: str = "ERA against FIP"):
+def era_fip_chart(pit: pd.DataFrame, highlight: str | None = None, title: str = "ERA vs. FIP"):
     """Pitchers above the diagonal have an ERA worse than their peripherals say."""
     d = pit.dropna(subset=["ERA", "FIP"])
     fig, ax = plt.subplots(figsize=(5.2, 3.9))

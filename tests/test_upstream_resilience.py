@@ -105,8 +105,8 @@ def test_every_upstream_call_carries_a_timeout(monkeypatch):
 def test_hitters_and_pitchers_are_split_into_two_tabs(monkeypatch):
     at = _run(monkeypatch, _fake_get())
     assert not at.exception
-    assert len(at.dataframe) == 2
-    assert [tab.label for tab in at.tabs] == ["Hitters", "Pitchers", "Team"]
+    assert len(at.tabs[0].dataframe) + len(at.tabs[1].dataframe) == 2
+    assert [tab.label for tab in at.tabs] == ["Hitters", "Pitchers", "Team", "Percentiles"]
     assert [s.value for s in at.subheader][:2] == ["Hitters", "Pitchers"]
     assert len(at.segmented_control) == 2, "each section needs its own view selector"
 
@@ -154,7 +154,7 @@ def test_clearing_the_custom_picker_does_not_take_the_page_down(monkeypatch):
     at = at.multiselect[0].set_value([]).run()
 
     assert not at.exception, f"clearing the picker crashed the script: {at.exception}"
-    assert len(at.dataframe) == 2, "the hitter table stopped rendering"
+    assert len(at.tabs[0].dataframe) + len(at.tabs[1].dataframe) == 2, "the hitter table stopped rendering"
     assert len(at.segmented_control) == 2, "the hitter view selector disappeared"
     assert any("at least one column" in c.value for c in at.caption)
 
@@ -164,7 +164,7 @@ def test_clearing_the_hitter_custom_picker_is_equally_survivable(monkeypatch):
     at = at.segmented_control[HITTERS].set_value("Custom").run()
     at = at.multiselect[0].set_value([]).run()
     assert not at.exception
-    assert len(at.dataframe) == 2
+    assert len(at.tabs[0].dataframe) + len(at.tabs[1].dataframe) == 2
 
 
 def test_header_caption_counts_both_sides(monkeypatch):

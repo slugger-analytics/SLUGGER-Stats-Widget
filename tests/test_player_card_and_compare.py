@@ -173,7 +173,7 @@ def test_page_loads_only_the_default_cards_trackman(monkeypatch):
     feed = Feed()
     at = _run(monkeypatch, feed=feed)
     assert not at.exception, at.exception
-    assert [t.label for t in at.tabs] == ["Hitters", "Pitchers", "Team"]
+    assert [t.label for t in at.tabs] == ["Hitters", "Pitchers", "Team", "Percentiles"]
     asked = {(p.get("batter_id"), p.get("pitcher_id")) for name, p in feed.trackman_calls
              if name == "pitches"}
     assert asked == {("tm-bob", None), (None, "tm-pat")}
@@ -440,3 +440,22 @@ def test_team_caption_counts_teams_from_the_report(monkeypatch):
     at = _run(monkeypatch)
     assert any("Rank among the 10 ALPB teams for the 2026 season." in c.value
                for c in at.caption)
+
+
+def test_team_tiles_color_the_top_and_bottom_quarters(monkeypatch):
+    # In the 2026 report York led the league in wOBA, so 1st of 10 is green.
+    # Lancaster's 8th of 10 in ERA sits just outside the bottom quarter.
+    at = _run(monkeypatch)
+    assert any(c.value == "8th of 10" for c in at.caption)
+    at.selectbox[0].set_value("York Revolution")
+    at = at.run()
+    assert not at.exception, at.exception
+    assert any(c.value == ":green[1st of 10]" for c in at.caption)
+
+
+def test_percentiles_tab_explains_the_labels(monkeypatch):
+    at = _run(monkeypatch)
+    assert not at.exception, at.exception
+    assert any("90th means better than 90% of the league" in c.value for c in at.caption)
+    # The stub roster tops out at 100 PA, under the 150 PA qualifier.
+    assert any("No hitters have 150 PA yet" in c.value for c in at.caption)

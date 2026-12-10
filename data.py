@@ -182,3 +182,49 @@ def percentile(report: dict | None, group: str, stat: str, value, high_is_good: 
     below = sum(1 for q in table if q < float(value))
     pct = round(100 * below / len(table))
     return pct if high_is_good else 100 - pct
+
+
+# Stats on the Percentiles tab as (column, high_is_good). Each has a league
+# table in the report. Lower-is-better stats are flipped so 100 is always best.
+HITTER_PCT_TAB = [("AVG", True), ("OBP", True), ("SLG", True), ("OPS", True),
+                  ("wOBA", True), ("ISO", True), ("K%", False), ("BB%", True)]
+PITCHER_PCT_TAB = [("ERA", False), ("FIP", False), ("WHIP", False), ("K%", True),
+                   ("BB%", False), ("K-BB%", True), ("HR9", False)]
+
+
+def percentile_table(df: pd.DataFrame, report: dict | None, kind: str):
+    """League percentiles for a team's qualified players, one row each.
+
+    Returns ``(table, left_out)``. The table has PLAYER, the volume column, one
+    percentile column per stat, and plain-text "Top 25%" and "Bottom 25%"
+    columns naming the stats where the player lands in each quarter. Players
+    below the report's qualifier are left out, the same pool the percentiles
+    were built from, and counted in ``left_out``.
+    """
+    from display import percentile_tier
+
+    group, volume, stats = (("hitters", "PA", HITTER_PCT_TAB) if kind == "hitter"
+                            else ("pitchers", "BF", PITCHER_PCT_TAB))
+    meta = (report or {}).get("meta", {})
+    minimum = meta.get("hit_min_pa" if kind == "hitter" else "pit_min_bf")
+    if not report or minimum is None or df.empty or volume not in df:
+        return pd.DataFrame(), 0
+    tables = report.get("percentiles", {}).get(group, {})
+    stats = [(c, hi) for c, hi in stats if c in df and c in tables]
+    qualified = df[pd.to_numeric(df[volume], errors="coerce").fillna(0) >= minimum]
+
+    rows = []
+    for _, player in qualified.iterrows():
+        row = {"PLAYER": player["PLAYER"], volume: player[volume]}
+        top, bottom = [], []
+        for col, high_good in stats:
+            pct = percentile(report, group, col, player.get(col), high_good)
+            row[col] = pct
+            tier = percentile_tier(pct)
+            (top if tier == "top" else bottom if tier == "bottom" else []).append(col)
+        row["Top 25%"] = ", ".join(top)
+        row["Bottom 25%"] = ", ".join(bottom)
+        rows.append(row)
+    table = pd.DataFrame(rows, columns=["PLAYER", volume] + [c for c, _ in stats]
+                         + ["Top 25%", "Bottom 25%"])
+    return table, len(df) - len(qualified)

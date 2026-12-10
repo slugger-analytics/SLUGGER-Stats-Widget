@@ -33,6 +33,10 @@ GOOD = QUAD_GOOD  # the better value in a player comparison
 TOP_TIER = 75
 BOTTOM_TIER = 25
 TIER_COLOR = {"top": "green", "bottom": "red"}  # Streamlit's theme-aware names
+# Table cells: a pale tint with dark text, readable and quiet.
+TIER_CELL = {"top": "background-color: #e3f2ee; color: #0f5b50",
+             "bottom": "background-color: #f9e4e4; color: #8f1d21"}
+TIER_TEXT = {"top": "Top 25%", "bottom": "Bottom 25%"}
 
 
 def percentile_tier(pct):

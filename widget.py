@@ -20,6 +20,7 @@ from data import (
     get_team_stats_aggregated,
     load_league_report,
     percentile,
+    percentile_table,
 )
 from display import (
     DECIMALS,
@@ -30,6 +31,8 @@ from display import (
     PITCHER_VIEWS,
     format_cell,
     label,
+    TIER_CELL,
+    TIER_TEXT,
     percentile_tier,
     rank_tier,
     tint,
@@ -169,8 +172,9 @@ def render_player_card(player, team_df, kind, report):
                         st.caption("  \n".join(bits))
         if report and in_league_table:
             st.caption("League percentile is among qualified players. "
-                       ":green[Green] is the top 25%, :red[red] the bottom 25%, "
-                       "with lower-is-better stats like ERA and hitter K% flipped.")
+                       ":green[Green] means top 25% of the league, :red[red] bottom 25%. "
+                       "Lower-is-better stats like ERA and hitter K% are flipped. "
+                       "The Percentiles tab has the whole team.")
         if report and not in_league_table:
             st.caption(f"League percentiles need at least {qualifier} "
                        f"{'plate appearances' if kind == 'hitter' else 'batters faced'}.")
@@ -330,15 +334,22 @@ def _render_table(df, available, views, note, view_key, picker_key,
 # Team tab
 # -------------------
 def _rank_line(rows, col, team, high_good, fmt):
+    """``(value, rank, size)`` for one team stat, or Nones if the team is missing."""
     ordered = sorted((r for r in rows if r.get(col) is not None),
                      key=lambda r: r[col], reverse=high_good)
     names = [r["TEAM"] for r in ordered]
     if team not in names:
-        return None, None
+        return None, None, None
     mine = next(r for r in ordered if r["TEAM"] == team)
-    rank = names.index(team) + 1
-    return format(mine[col], fmt), tint(f"{ordinal(rank)} of {len(names)}",
-                                        rank_tier(rank, len(names)))
+    return format(mine[col], fmt), names.index(team) + 1, len(names)
+
+
+# Team summary stats as (label, column in the report, high_is_good, format).
+TEAM_TILES = [
+    ("Offense wOBA", "hit_wOBA", True, ".3f"), ("Offense K%", "hit_K%", False, ".1f"),
+    ("Offense BB%", "hit_BB%", True, ".1f"), ("Pitching ERA", "ERA", False, ".2f"),
+    ("Pitching FIP", "FIP", False, ".2f"), ("Pitching K-BB%", "pit_K-BB%", True, ".1f"),
+]
 
 
 def render_team_tab(team, pit, report):
@@ -355,18 +366,13 @@ def render_team_tab(team, pit, report):
     st.caption(f"Rank among the {len(rows)} ALPB teams"
                + (f" for the {season} season." if season else ".")
                + " :green[Green] is the top 25% of the league, :red[red] the bottom 25%.")
-    tiles = [
-        ("Offense wOBA", "hit_wOBA", True, ".3f"), ("Offense K%", "hit_K%", False, ".1f"),
-        ("Offense BB%", "hit_BB%", True, ".1f"), ("Pitching ERA", "ERA", False, ".2f"),
-        ("Pitching FIP", "FIP", False, ".2f"), ("Pitching K-BB%", "pit_K-BB%", True, ".1f"),
-    ]
     with st.container(border=True):
-        for slot, (name, col, high_good, fmt) in zip(st.columns(len(tiles)), tiles):
-            value, rank = _rank_line(rows, col, team, high_good, fmt)
+        for slot, (name, col, high_good, fmt) in zip(st.columns(len(TEAM_TILES)), TEAM_TILES):
+            value, rank, size = _rank_line(rows, col, team, high_good, fmt)
             with slot:
                 st.metric(name, value or "-")
                 if rank:
-                    st.caption(rank)
+                    st.caption(tint(f"{ordinal(rank)} of {size}", rank_tier(rank, size)))
 
     mine = frame[frame["TEAM"] == team]
     if not mine.empty:
@@ -416,6 +422,71 @@ def render_team_tab(team, pit, report):
 
 
 # -------------------
+# Percentiles tab
+# -------------------
+def _tier_style(value):
+    return TIER_CELL.get(percentile_tier(value), "")
+
+
+def _percentile_frame(table, stat_cols):
+    """The table with each percentile cell tinted by its tier."""
+    return (table.style
+            .map(_tier_style, subset=stat_cols)
+            .format("{:.0f}", subset=stat_cols, na_rep="-"))
+
+
+def render_percentiles_tab(team, hit, pit, report):
+    """Where the team and each of its qualified players sit in the league,
+    with the top and bottom quarters named in words, not only in color."""
+    if not report:
+        st.info("League context is not built yet. Run scripts/build_league_report.py.")
+        return
+    meta = report.get("meta", {})
+    st.subheader(f"{team} league percentiles")
+    st.caption("A percentile is the share of the league a player or team is better than, "
+               "so 90 means better than 90% of the league. Higher is always better: stats where "
+               "a low number is good, like ERA, WHIP or a hitter's K%, are flipped. "
+               "Top 25% means among the best quarter of the league, Bottom 25% among the worst.")
+
+    st.markdown("**Team**")
+    team_rows = []
+    for name, col, high_good, fmt in TEAM_TILES:
+        value, rank, size = _rank_line(report["teams"], col, team, high_good, fmt)
+        if rank:
+            team_rows.append({"Stat": name, "Value": value, "League rank": f"{ordinal(rank)} of {size}",
+                              "Label": TIER_TEXT.get(rank_tier(rank, size), "")})
+    if team_rows:
+        frame = pd.DataFrame(team_rows)
+        st.dataframe(frame.style.map(
+            lambda v: TIER_CELL["top" if v == "Top 25%" else "bottom"] if v else "",
+            subset=["Label"]), hide_index=True, width="content",
+            column_config={"Label": st.column_config.TextColumn("Label", width="small")})
+        st.caption(f"With {len(report['teams'])} teams, Top 25% is roughly the top two "
+                   "and Bottom 25% the bottom two.")
+
+    for kind, df, title, volume, minimum in (
+            ("hitter", hit, "Hitters", "PA", meta.get("hit_min_pa")),
+            ("pitcher", pit, "Pitchers", "BF", meta.get("pit_min_bf"))):
+        st.markdown(f"**{title}**")
+        table, left_out = percentile_table(df, report, kind)
+        if table.empty:
+            st.caption(f"No {title.lower()} with at least {minimum} {volume} yet.")
+            continue
+        stat_cols = [c for c in table.columns if c not in ("PLAYER", volume, "Top 25%", "Bottom 25%")]
+        table = table.sort_values(volume, ascending=False, kind="stable")
+        st.dataframe(_percentile_frame(table, stat_cols), hide_index=True, width="stretch",
+                     column_config={"PLAYER": st.column_config.TextColumn("PLAYER", pinned=True),
+                                    volume: st.column_config.NumberColumn(volume, format="%d"),
+                                    **{c: st.column_config.NumberColumn(label(c), help=HELP.get(c))
+                                       for c in stat_cols}})
+        if left_out:
+            who = title.lower() if left_out != 1 else title.lower()[:-1]
+            st.caption(f"{left_out} {who} with fewer than {minimum} {volume} "
+                       f"{'are' if left_out != 1 else 'is'} left out. "
+                       "Their samples are too small to place against the league.")
+
+
+# -------------------
 # Page
 # -------------------
 st.title("ALPB Player Stats")
@@ -460,7 +531,7 @@ batting_df, pitching_df, _base = enrich(batting_df, pitching_df, report)
 st.caption(f"{len(batting_df)} hitters and {len(pitching_df)} pitchers with season stats. "
            "Click any column header to sort. Hover a header for what the stat means.")
 
-hitters_tab, pitchers_tab, team_tab = st.tabs(["Hitters", "Pitchers", "Team"])
+hitters_tab, pitchers_tab, team_tab, pct_tab = st.tabs(["Hitters", "Pitchers", "Team", "Percentiles"])
 
 with hitters_tab:
     render_section(
@@ -482,3 +553,6 @@ with pitchers_tab:
 
 with team_tab:
     render_team_tab(selected_team, pitching_df, report)
+
+with pct_tab:
+    render_percentiles_tab(selected_team, batting_df, pitching_df, report)

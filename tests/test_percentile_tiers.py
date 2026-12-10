@@ -40,3 +40,31 @@ def test_tint_leaves_the_middle_plain():
     assert tint("91st pct league", "top") == ":green[91st pct league]"
     assert tint("3rd of 10", "bottom") == ":red[3rd of 10]"
     assert tint("50th pct league", None) == "50th pct league"
+
+
+def test_percentile_table_keeps_qualified_players_and_names_their_quarters():
+    import pandas as pd
+    from data import percentile_table
+
+    report = {"meta": {"hit_min_pa": 150, "pit_min_bf": 150},
+              "percentiles": {"pitchers": {"ERA": [i / 10 for i in range(101)],
+                                           "K%": [float(i) for i in range(101)]}}}
+    pit = pd.DataFrame({"PLAYER": ["Ace", "Mid", "Rough", "Callup"],
+                        "BF": [400, 300, 200, 40],
+                        "ERA": [1.0, 5.0, 9.5, 0.0],
+                        "K%": [90.0, 50.0, 10.0, 99.0]})
+    table, left_out = percentile_table(pit, report, "pitcher")
+    assert left_out == 1                                  # Callup is under 150 BF
+    assert list(table["PLAYER"]) == ["Ace", "Mid", "Rough"]
+    ace, mid, rough = (table.iloc[i] for i in range(3))
+    assert ace["ERA"] >= 75 and ace["Top 25%"] == "ERA, K%"   # low ERA is flipped to good
+    assert mid["Top 25%"] == "" and mid["Bottom 25%"] == ""
+    assert rough["Bottom 25%"] == "ERA, K%"
+
+
+def test_percentile_table_is_empty_without_a_report():
+    import pandas as pd
+    from data import percentile_table
+
+    table, left_out = percentile_table(pd.DataFrame({"PLAYER": ["A"], "PA": [500]}), None, "hitter")
+    assert table.empty and left_out == 0

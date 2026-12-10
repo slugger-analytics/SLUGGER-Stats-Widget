@@ -25,6 +25,45 @@ QUAD_BAD = "#c62127"
 GOOD = QUAD_GOOD  # the better value in a player comparison
 
 # ---------------------------------------------------------------------------
+# Percentile tiers. The top quarter of the league reads green, the bottom
+# quarter red, and the middle half stays plain, so color only marks what
+# stands out. Callers flip lower-is-better stats before asking, so 100 is
+# always best. The number stays beside the color, so nothing rests on hue.
+# ---------------------------------------------------------------------------
+TOP_TIER = 75
+BOTTOM_TIER = 25
+TIER_COLOR = {"top": "green", "bottom": "red"}  # Streamlit's theme-aware names
+
+
+def percentile_tier(pct):
+    """"top", "bottom" or None for a 0-100 percentile where 100 is best."""
+    if pct is None or pd.isna(pct):
+        return None
+    if pct >= TOP_TIER:
+        return "top"
+    if pct <= BOTTOM_TIER:
+        return "bottom"
+    return None
+
+
+def rank_tier(rank, size):
+    """The same tiers for a rank, 1 being best. With few entries, like the 10
+    ALPB teams, a quarter is rank <= size / 4, so only clear outliers color."""
+    if not rank or not size or size < 4:
+        return None
+    if rank <= size / 4:
+        return "top"
+    if size - rank + 1 <= size / 4:   # the same rule counted from the bottom
+        return "bottom"
+    return None
+
+
+def tint(text, tier):
+    """Wrap text in Streamlit's color markup for its tier, or leave it plain."""
+    color = TIER_COLOR.get(tier)
+    return f":{color}[{text}]" if color else text
+
+# ---------------------------------------------------------------------------
 # Column order. Who, then volume, then counting stats, then rates, then
 # advanced, then splits.
 # ---------------------------------------------------------------------------

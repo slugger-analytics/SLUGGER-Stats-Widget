@@ -30,6 +30,9 @@ from display import (
     PITCHER_VIEWS,
     format_cell,
     label,
+    percentile_tier,
+    rank_tier,
+    tint,
 )
 from report_pdf import generate_pdf, pdf_filename
 from stats_utils import filter_min_sample, ip_to_innings, ordinal, rank_among
@@ -161,9 +164,13 @@ def render_player_card(player, team_df, kind, report):
                         pct = percentile(report, group, PERCENTILE_KEY.get(col, col),
                                          player.get(col), high_good)
                         if pct is not None:
-                            bits.append(f"{ordinal(pct)} pct league")
+                            bits.append(tint(f"{ordinal(pct)} pct league", percentile_tier(pct)))
                     if bits:
                         st.caption("  \n".join(bits))
+        if report and in_league_table:
+            st.caption("League percentile is among qualified players. "
+                       ":green[Green] is the top 25%, :red[red] the bottom 25%, "
+                       "with lower-is-better stats like ERA and hitter K% flipped.")
         if report and not in_league_table:
             st.caption(f"League percentiles need at least {qualifier} "
                        f"{'plate appearances' if kind == 'hitter' else 'batters faced'}.")
@@ -329,7 +336,9 @@ def _rank_line(rows, col, team, high_good, fmt):
     if team not in names:
         return None, None
     mine = next(r for r in ordered if r["TEAM"] == team)
-    return format(mine[col], fmt), f"{ordinal(names.index(team) + 1)} of {len(names)}"
+    rank = names.index(team) + 1
+    return format(mine[col], fmt), tint(f"{ordinal(rank)} of {len(names)}",
+                                        rank_tier(rank, len(names)))
 
 
 def render_team_tab(team, pit, report):
@@ -344,7 +353,8 @@ def render_team_tab(team, pit, report):
     st.subheader(f"{team} in the league")
     season = str((report.get("meta") or {}).get("taken_at") or "")[:4]
     st.caption(f"Rank among the {len(rows)} ALPB teams"
-               + (f" for the {season} season." if season else "."))
+               + (f" for the {season} season." if season else ".")
+               + " :green[Green] is the top 25% of the league, :red[red] the bottom 25%.")
     tiles = [
         ("Offense wOBA", "hit_wOBA", True, ".3f"), ("Offense K%", "hit_K%", False, ".1f"),
         ("Offense BB%", "hit_BB%", True, ".1f"), ("Pitching ERA", "ERA", False, ".2f"),
